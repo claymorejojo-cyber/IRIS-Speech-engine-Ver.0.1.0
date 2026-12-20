@@ -252,6 +252,90 @@ class StyleBertVITS2TTSEngine(TTSEngine):
         # VOICEVOX CORE の通常の CoreWrapper の代わりに MockCoreWrapper を利用する
         ## 継承元の TTSEngine は self._core に CoreWrapper を入れた CoreAdapter のインスタンスがないと動作しない
         self._core = CoreAdapter(MockCoreWrapper())
+        # IRIS sleep / wake state
+        self._iris_state = "ready"
+        self._iris_state_lock = threading.RLock()
+        self._iris_saved_voice_ids: list[str] = []
+        
+
+    # IRIS sleep / wake methods
+
+    def iris_sleep(self) -> None:
+        import gc
+
+        with self._iris_state_lock:
+            if self._iris_state == "sleeping":
+                return
+
+            if self._iris_state != "ready":
+                raise RuntimeError(
+                    f"Cannot sleep: {self._iris_state}"
+                )
+
+            self._iris_state = "suspending"
+
+            try:
+                with self._tts_models_lock:
+                    self._iris_saved_voice_ids = list(
+                        self.tts_models.keys()
+                    )
+
+                for voice_uuid in self._iris_saved_voice_ids:
+                    self.unload_model(voice_uuid)
+
+                onnx_bert_models.unload_model(Languages.JP)
+                onnx_bert_models.unload_tokenizer(Languages.JP)
+                tsqyomi.unload_model()
+
+                gc.collect()
+
+                self._iris_state = "sleeping"
+                logger.info("[IRIS] Engine sleeping.")
+
+            except Exception:
+                self._iris_state = "error"
+                logger.exception("[IRIS] Sleep failed.")
+                raise
+
+    def iris_wake(self) -> None:
+        with self._iris_state_lock:
+            if self._iris_state == "ready":
+                return
+
+            if self._iris_state != "sleeping":
+                raise RuntimeError(
+                    f"Cannot wake: {self._iris_state}"
+                )
+
+            self._iris_state = "waking"
+
+            try:
+                self._load_bert_model_and_tokenizer()
+                self._load_tsqyomi_model()
+
+                for voice_uuid in self._iris_saved_voice_ids:
+                    self.load_model(voice_uuid)
+
+                self._iris_state = "ready"
+                logger.info("[IRIS] Engine ready.")
+
+            except Exception:
+                self._iris_state = "error"
+                logger.exception("[IRIS] Wake failed.")
+                raise
+
+    def iris_status(self) -> dict:
+        with self._iris_state_lock:
+            with self._tts_models_lock:
+                voice_ids = list(self.tts_models.keys())
+
+            return {
+                "state": self._iris_state,
+                "voice_models": voice_ids,
+                "bert": onnx_bert_models.is_model_loaded(Languages.JP),
+                "tokenizer": onnx_bert_models.is_tokenizer_loaded(Languages.JP),
+                "tsqyomi": tsqyomi.is_model_loaded(),
+            }
 
     def _load_bert_model_and_tokenizer(self) -> None:
         """BERT モデルとトークナイザーをロードし、ローカルキャッシュを更新する。"""

@@ -39,11 +39,10 @@ from io import TextIOWrapper
 from pathlib import Path
 from typing import TextIO
 
-import sentry_sdk
 import uvicorn
 from pydantic import TypeAdapter
 
-from voicevox_engine import __version__
+from voicevox_engine import IRIS_ENGINE_VERSION, __version__
 from voicevox_engine.aivm_manager import AivmManager
 from voicevox_engine.app.application import generate_app
 from voicevox_engine.cancellable_engine import CancellableEngine
@@ -70,7 +69,6 @@ from voicevox_engine.utility.path_utility import (
 from voicevox_engine.utility.proxy_utility import (
     remove_invalid_proxy_environment_variables,
 )
-from voicevox_engine.utility.sentry_utility import filter_sentry_event
 from voicevox_engine.utility.user_agent_utility import collect_runtime_environment
 
 # Uvicorn でバインドするアドレスを "localhost" にすることで IPv4 (127.0.0.1) と IPv6 ([::1]) の両方でリッスンできます.
@@ -235,7 +233,7 @@ _cli_args_adapter = TypeAdapter(_CLIArgs)
 def read_cli_arguments(envs: Envs) -> _CLIArgs:
     """コマンドライン引数を読み込む。"""
     parser = argparse.ArgumentParser(
-        description="AivisSpeech Engine: AI Voice Imitation System - Text to Speech Engine"
+        description="IRIS-Speech-engine: Text to Speech Engine (based on AivisSpeech Engine)"
     )
     parser.add_argument(
         "--host",
@@ -431,22 +429,10 @@ def main() -> None:
     )
 
     try:
-        # Sentry によるエラートラッキングを開始 (production 環境のみ有効)
-        # ref: https://docs.sentry.io/platforms/python/integrations/fastapi/
-        if not args.disable_sentry and __version__ != "latest":
-            sentry_sdk.init(
-                dsn="https://943843f6560b3d03b1b86dbb7ec8d363@o4508551725383680.ingest.us.sentry.io/4508555159470080",
-                release=f"AivisSpeech-Engine@{__version__}",
-                environment="production",
-                # ユーザー環境だけで発生する既知エラーは送信前に破棄する
-                ## Sentry 側で受信後に除外してもクォータは消費されるため、SDK 側で止める
-                before_send=filter_sentry_event,
-                # ローカルアプリではエラー以外の利用状況まで収集しない
-                ## トレースとプロファイルは別クォータだが、費用対効果が低いため明示的に無効化する
-                traces_sample_rate=0.0,
-            )
+        
 
-        logger.info(f"AivisSpeech Engine version {__version__}")
+        logger.info(f"IRIS-Speech-engine version {IRIS_ENGINE_VERSION}")
+        logger.info("Based on AivisSpeech Engine")
         if args.disable_sentry:
             logger.info("Sentry error tracking is disabled.")
         logger.info(f"Engine root directory: {engine_root()}")
@@ -580,6 +566,7 @@ def main() -> None:
             cors_policy_mode,
             allow_origin,
             disable_mutable_api=disable_mutable_api,
+            iris_engine=style_bert_vits2_tts_engine,
             on_shutdown=lambda: event_session.send_shutdown(
                 style_bert_vits2_tts_engine.get_synthesis_count
             ),

@@ -36,9 +36,9 @@ def get_save_dir() -> Path:
     """ファイルの保存先ディレクトリを指すパスを取得する。"""
     # FIXME: ファイル保存場所をエンジン固有のIDが入ったものにする
     if is_development():
-        app_name = "AivisSpeech-Engine-Dev"
+        app_name = "IRIS-Speech-engine-Dev"
     else:
-        app_name = "AivisSpeech-Engine"
+        app_name = "IRIS-Speech-engine"
     return Path(user_data_dir(app_name, appauthor=False, roaming=True))
 
 

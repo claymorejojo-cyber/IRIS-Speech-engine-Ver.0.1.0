@@ -1,9 +1,9 @@
 {
     "manifest_version": "0.13.1",
-    "name": "AivisSpeech Engine",
-    "brand_name": "AivisSpeech",
+    "name": "IRIS-Speech-engine",
+    "brand_name": "IRIS",
     "uuid": "1b4a5014-d9fd-11ee-b97d-83c170a68ed3",
-    "version": "999.999.999",
+    "version": "0.1.0",
     "url": "https://github.com/Aivis-Project/AivisSpeech-Engine",
     "command": "run",
     "port": 10101,

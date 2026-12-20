@@ -21,6 +21,8 @@ from voicevox_engine.utility.user_agent_utility import (
     generate_user_agent,
 )
 
+# IRIS：AivisHubへの利用状況イベント送信を無効化
+IRIS_AIVISHUB_EVENTS_ENABLED = False
 
 class UserResponse(BaseModel):
     """
@@ -571,6 +573,9 @@ class AivisHubClient:
             送信時のタイムアウト設定（デフォルト: None で既定タイムアウトを使用）
         """
 
+        if not IRIS_AIVISHUB_EVENTS_ENABLED:
+            return
+
         # ファイル保存先ディレクトリ内にある installation_uuid.dat を読み込み、存在しなければ新しく生成して保存
         try:
             installation_uuid = self._ensure_installation_uuid()
@@ -730,6 +735,8 @@ class AivisSpeechEventSession:
         Args:
             get_synthesis_count (Callable[[], int]): 現在の累計音声合成回数を返すコールバック
         """
+        if not IRIS_AIVISHUB_EVENTS_ENABLED:
+            return
 
         # すでにバックグラウンドスレッドが稼働中であれば二重起動をスキップ
         if self._heartbeat_thread is not None and self._heartbeat_thread.is_alive():
@@ -789,6 +796,8 @@ class AivisSpeechEventSession:
         Args:
             get_synthesis_count (Callable[[], int]): 現在の累計音声合成回数を返すコールバック
         """
+        if not IRIS_AIVISHUB_EVENTS_ENABLED:
+            return
 
         # すでに Heartbeat スレッドが稼働中であれば二重起動をスキップ
         if self._heartbeat_thread is not None and self._heartbeat_thread.is_alive():

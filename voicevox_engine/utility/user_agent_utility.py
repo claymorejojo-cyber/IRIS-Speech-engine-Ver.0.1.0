@@ -9,14 +9,13 @@ import re
 import struct
 from pathlib import Path
 from typing import Annotated, Final, Literal, cast
-from urllib.parse import quote
 
 import GPUtil
 import psutil
 from cpuinfo import get_cpu_info
 from pydantic import BaseModel, Field
 
-from voicevox_engine import __version__
+from voicevox_engine import IRIS_ENGINE_VERSION, __version__
 from voicevox_engine.logging import logger
 from voicevox_engine.utility.path_utility import engine_root
 
@@ -491,78 +490,10 @@ def collect_runtime_environment(
 
 def generate_user_agent(inference_type: Literal["CPU", "GPU"] = "CPU") -> str:
     """
-    ユーザーエージェント文字列を生成する。
-
-    エラーが発生した場合でも、最低限の情報を含むユーザーエージェント文字列を返す。
-
-    Parameters
-    ----------
-    inference_type : Literal["CPU", "GPU"]
-        音声合成に利用する推論方式
-
-    Returns
-    -------
-    user_agent : str
-        ユーザーエージェント文字列
+    IRIS-Speech-engine の User-Agent を生成する。
+    既存の呼び出し形式を維持し、PCの詳細な環境情報は送信しない。
     """
-
-    try:
-        runtime_environment = collect_runtime_environment(inference_type)
-
-        os_info = runtime_environment.os_name
-        if runtime_environment.os_version != "Unknown":
-            os_info = f"{os_info}/{runtime_environment.os_version}"
-        else:
-            os_info = f"{os_info}/Unknown"
-        if (
-            runtime_environment.os_name == "Linux"
-            and runtime_environment.kernel_version is not None
-            and runtime_environment.kernel_version != "Unknown"
-        ):
-            os_info = f"{os_info} (Kernel: {runtime_environment.kernel_version})"
-
-        gpu_info = ", ".join(runtime_environment.gpu_names)
-        if not gpu_info:
-            gpu_info = "Unknown"
-
-        if (
-            runtime_environment.available_memory_gb is not None
-            and runtime_environment.total_memory_gb is not None
-        ):
-            mem_info = (
-                f"{runtime_environment.available_memory_gb}GB:"
-                f"{runtime_environment.total_memory_gb}GB"
-            )
-        else:
-            mem_info = "Unknown"
-
-        docker_flag = " Docker;" if runtime_environment.is_docker is True else ""
-        editor_suffix = (
-            f" AivisSpeech/{runtime_environment.editor_version}"
-            if runtime_environment.editor_version
-            else ""
-        )
-
-        user_agent = (
-            f"AivisSpeech-Engine/{__version__} "
-            f"({os_info}; {runtime_environment.architecture};"
-            f"{docker_flag} "
-            f"CPU/{runtime_environment.cpu_name}; "
-            f"GPU/{gpu_info}; "
-            f"Memory/{mem_info}; "
-            f"Inference/{runtime_environment.inference_type})"
-            f"{editor_suffix}"
-        )
-
-        # RFC 7231 に準拠した User-Agent 文字列にするため、問題のある文字のみを URL エンコードする
-        # safe パラメータで指定した文字（括弧、スラッシュ、セミコロン、等号、コロン、スペース、ハイフン、ピリオド）はそのまま残す
-        encoded_user_agent = quote(user_agent, safe="()/;=: -.")
-        return encoded_user_agent
-
-    except Exception as ex:
-        # 最悪の場合のフォールバック
-        logger.error("Failed to generate user agent string:", exc_info=ex)
-        return f"AivisSpeech-Engine/{__version__}"
+    return f"IRIS-Speech-engine/{IRIS_ENGINE_VERSION}"
 
 
 if __name__ == "__main__":

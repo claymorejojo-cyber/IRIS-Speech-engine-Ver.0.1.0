@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from voicevox_engine import __version__
+from voicevox_engine import IRIS_ENGINE_VERSION
 from voicevox_engine.engine_manifest import EngineManifest
 
 
@@ -15,7 +15,7 @@ def generate_engine_info_router(
     @router.get("/version")
     async def version() -> str:
         """エンジンのバージョンを取得します。"""
-        return __version__
+        return IRIS_ENGINE_VERSION
 
     @router.get("/core_versions")
     async def core_versions() -> list[str]:

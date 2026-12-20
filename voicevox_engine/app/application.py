@@ -4,9 +4,13 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+import asyncio
+from typing import TYPE_CHECKING
 
-from voicevox_engine import __version__
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from voicevox_engine import IRIS_ENGINE_VERSION
 from voicevox_engine.aivm_manager import AivmManager
 from voicevox_engine.app.dependencies import generate_mutability_allowed_verifier
 from voicevox_engine.app.global_exceptions import configure_global_exception_handlers
@@ -41,6 +45,11 @@ from voicevox_engine.utility.path_utility import engine_root
 from voicevox_engine.utility.runtime_utility import is_development
 
 
+if TYPE_CHECKING:
+    from voicevox_engine.tts_pipeline.style_bert_vits2_tts_engine import (
+        StyleBertVITS2TTSEngine,
+    )
+
 def generate_app(
     tts_engines: TTSEngineManager,
     song_engines: SongEngineManager,
@@ -57,6 +66,7 @@ def generate_app(
     allow_origin: list[str] | None = None,
     disable_mutable_api: bool = False,
     on_shutdown: Callable[[], None] | None = None,
+    iris_engine: "StyleBertVITS2TTSEngine | None" = None,
 ) -> FastAPI:
     """ASGI 'application' 仕様に準拠した AivisSpeech Engine アプリケーションインスタンスを生成する。"""
     if character_info_dir is None:
@@ -76,10 +86,85 @@ def generate_app(
     app = FastAPI(
         title=engine_manifest.name,
         description=f"{engine_manifest.brand_name} の音声合成エンジンです。",
-        version=__version__,
+        version=IRIS_ENGINE_VERSION,
         separate_input_output_schemas=False,  # Pydantic V1 のときのスキーマに合わせるため
         lifespan=lifespan if on_shutdown is not None else None,
     )
+
+        # IRIS sleep / wake API
+    if iris_engine is not None:
+
+        class IrisRequestGate:
+            def __init__(self, app):
+                self.app = app
+                self.lock = asyncio.Lock()
+
+            async def __call__(self, scope, receive, send):
+                if scope["type"] != "http":
+                    await self.app(scope, receive, send)
+                    return
+
+                async with self.lock:
+                    path = scope["path"]
+                    allowed_paths = {
+                        "/iris/status",
+                        "/iris/sleep",
+                        "/iris/wake",
+                        "/version",
+                        "/docs",
+                        "/openapi.json",
+                    }
+
+                    state = iris_engine.iris_status()["state"]
+
+                    if state != "ready" and path not in allowed_paths:
+                        response = JSONResponse(
+                            status_code=503,
+                            content={
+                                "detail": "IRIS Engine is not ready",
+                                "state": state,
+                            },
+                        )
+                        await response(scope, receive, send)
+                        return
+
+                    await self.app(scope, receive, send)
+
+        app.add_middleware(IrisRequestGate)
+
+        def verify_iris_local(request: Request):
+            if request.client is None or request.client.host not in (
+                "127.0.0.1",
+                "::1",
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="IRIS API is local only",
+                )
+
+        @app.post(
+            "/iris/sleep",
+            dependencies=[Depends(verify_mutability_allowed)],
+        )
+        def iris_sleep(request: Request):
+            verify_iris_local(request)
+            iris_engine.iris_sleep()
+            return iris_engine.iris_status()
+
+        @app.post(
+            "/iris/wake",
+            dependencies=[Depends(verify_mutability_allowed)],
+        )
+        def iris_wake(request: Request):
+            verify_iris_local(request)
+            iris_engine.iris_wake()
+            return iris_engine.iris_status()
+
+        @app.get("/iris/status")
+        def iris_status(request: Request):
+            verify_iris_local(request)
+            return iris_engine.iris_status()
+
     app = configure_middlewares(app, cors_policy_mode, allow_origin)
     app = configure_global_exception_handlers(app)
 

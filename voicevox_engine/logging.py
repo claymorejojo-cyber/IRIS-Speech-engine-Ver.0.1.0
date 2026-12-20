@@ -7,8 +7,8 @@ from typing import Any
 from voicevox_engine.utility.path_utility import ensure_directory_exists, get_save_dir
 
 ENGINE_LOG_DIR = get_save_dir() / "Logs"
-ENGINE_LOG_PATH = ENGINE_LOG_DIR / "AivisSpeech-Engine.log"
-ENGINE_ACCESS_LOG_PATH = ENGINE_LOG_DIR / "AivisSpeech-Engine-Access.log"
+ENGINE_LOG_PATH = ENGINE_LOG_DIR / "IRIS-Speech-engine.log"
+ENGINE_ACCESS_LOG_PATH = ENGINE_LOG_DIR / "IRIS-Speech-engine-Access.log"
 
 # ログディレクトリを作成
 ensure_directory_exists(ENGINE_LOG_DIR, create_parents=True)
@@ -55,7 +55,7 @@ LOGGING_CONFIG: dict[str, Any] = {
         },
     },
     "handlers": {
-        # サーバーログは標準出力と logs/AivisSpeech-Engine.log の両方に出力する
+        # サーバーログは標準出力と logs/IRIS-Speech-engine.log の両方に出力する
         "default": {
             "formatter": "default",
             "class": "logging.StreamHandler",
@@ -68,7 +68,7 @@ LOGGING_CONFIG: dict[str, Any] = {
             "mode": "a",
             "encoding": "utf-8",
         },
-        # アクセスログは標準出力と logs/AivisSpeech-Engine-Access.log の両方に出力する
+        # アクセスログは標準出力と logs/IRIS-Speech-engine-Access.log の両方に出力する
         "access": {
             "formatter": "access",
             "class": "logging.StreamHandler",

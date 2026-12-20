@@ -64,7 +64,7 @@ def _generate_api_docs_html(schema: str) -> str:
     return f"""<!DOCTYPE html>
 <html lang="ja">
 <head>
-    <title>AivisSpeech Engine API Document</title>
+    <title>IRIS-Speech-engine API Document</title>
     <meta charset="utf-8">
 </head>
 <body>
